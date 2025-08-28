@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { Users, UserPlus, Volume2, VolumeX, BarChart3, Clock, UserCheck, Download, RotateCcw } from 'lucide-react';
+import * as XLSX from 'xlsx';
 import './App.css';
 
 function App() {
@@ -43,30 +44,47 @@ function App() {
   };
 
   const exportData = () => {
-    const data = {
-      nomeReuniao: meetingName,
-      inicioReuniao: startTime,
-      totalParticipantes: attendees.length,
-      ouvintes: attendees.filter(a => a.type === 'ouvinte').length,
-      surdos: attendees.filter(a => a.type === 'surdo').length,
-      listaParticipantes: attendees.map(a => ({
-        nome: a.name,
-        tipo: a.type,
-        horarioChegada: a.timestamp
-      })),
-      geradoEm: new Date().toLocaleString('pt-BR')
-    };
+    // Preparar dados para Excel
+    const dados = [
+      ['RELATÓRIO DE PRESENÇA'],
+      [''],
+      ['Reunião:', meetingName],
+      ['Data/Hora de Início:', startTime],
+      ['Total de Participantes:', attendees.length],
+      ['Surdo(a)s:', surdos.length],
+      ['Ouvintes:', attendees.length - surdos.length],
+      ['Gerado em:', new Date().toLocaleString('pt-BR')],
+      [''],
+      ['LISTA DE PARTICIPANTES'],
+      ['Nome', 'Tipo', 'Horário de Chegada'],
+    ];
+
+    // Adicionar participantes
+    attendees.forEach(attendee => {
+      dados.push([
+        attendee.name,
+        attendee.type === 'surdo' ? 'Surdo(a)' : 'Ouvinte',
+        attendee.timestamp
+      ]);
+    });
+
+    // Criar worksheet
+    const ws = XLSX.utils.aoa_to_sheet(dados);
     
-    const dataStr = JSON.stringify(data, null, 2);
-    const dataBlob = new Blob([dataStr], {type: 'application/json'});
-    const url = URL.createObjectURL(dataBlob);
-    const link = document.createElement('a');
-    link.href = url;
-    link.download = `presenca_${meetingName.replace(/\s+/g, '_')}_${new Date().toLocaleDateString('pt-BR').replace(/\//g, '-')}.json`;
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
-    URL.revokeObjectURL(url);
+    // Ajustar largura das colunas
+    ws['!cols'] = [
+      { width: 30 }, // Nome
+      { width: 15 }, // Tipo  
+      { width: 20 }  // Horário
+    ];
+
+    // Criar workbook
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, ws, 'Presença');
+
+    // Gerar e baixar arquivo
+    const nomeArquivo = `Presenca_${meetingName.replace(/\s+/g, '_')}_${new Date().toLocaleDateString('pt-BR').replace(/\//g, '-')}.xlsx`;
+    XLSX.writeFile(wb, nomeArquivo);
   };
 
   const ouvintes = attendees.filter(a => a.type === 'ouvinte');
@@ -93,13 +111,13 @@ function App() {
                     className={meetingName === 'Reunião de meio de semana' ? 'ativo' : ''}
                   >
                     <div className="titulo">Meio de semana</div>
-                                      </button>
+                  </button>
                   <button
                     onClick={() => setMeetingName('Reunião de fim de semana')}
                     className={meetingName === 'Reunião de fim de semana' ? 'ativo' : ''}
                   >
                     <div className="titulo">Fim de semana</div>
-                                      </button>
+                  </button>
                 </div>
               </div>
               
